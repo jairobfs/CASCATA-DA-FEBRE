@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fisiopatologia da Febre: Uma Análise Interativa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutrals -->
+    <!-- Application Structure Plan: A step-by-step narrative structure guides the user sequentially through the complex pathophysiological cascade of fever. This is more intuitive for learning than a static dashboard. It starts with the trigger, moves through the immune and central nervous system responses, and ends with heat generation and resolution. A final interactive summary diagram reinforces learning by linking visual components back to the detailed steps. This linear, story-like approach simplifies a complex biological process, maximizing comprehension and engagement. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Fever definition -> Goal: Inform -> Viz/Presentation: Key metric cards (HTML/CSS) -> Interaction: Static display -> Justification: Quickly establishes baseline vs. febrile states.
+        - Report Info: Pathophysiological Cascade (Pyrogens -> Cytokines -> Hypothalamus -> PGE2 -> Set-point change) -> Goal: Organize/Show Change -> Viz/Presentation: Interactive step-by-step diagram (HTML/CSS/JS) -> Interaction: User clicks 'next' to reveal each stage, highlighting the active element -> Justification: Breaks down the complex process into manageable, sequential steps, visualizing the flow of events which is crucial for understanding causality.
+        - Report Info: Temperature change over time -> Goal: Show Change -> Viz/Presentation: Line Chart (Chart.js/Canvas) -> Interaction: The chart dynamically updates as the user progresses through the steps, plotting the rise and fall of temperature -> Justification: Provides a clear visual representation of the fever curve corresponding to the physiological stage being explained.
+        - Report Info: Summary of the entire process -> Goal: Organize/Relate -> Viz/Presentation: Fully interactive summary diagram (HTML/CSS/JS) -> Interaction: Clicking on any stage of the diagram scrolls to and highlights the corresponding detailed section -> Justification: Acts as a powerful review tool, connecting the simplified visual model to the in-depth textual explanations.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F3F4F6;
+        }
+        .step-indicator {
+            transition: all 0.3s ease-in-out;
+        }
+        .step-indicator.active {
+            background-color: #3B82F6;
+            color: white;
+            transform: scale(1.1);
+        }
+        .step-indicator.completed {
+            background-color: #16A34A;
+            color: white;
+        }
+        .content-section {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .content-section.active {
+            display: block;
+            opacity: 1;
+        }
+        .arrow {
+            width: 0;
+            height: 0;
+            border-top: 10px solid transparent;
+            border-bottom: 10px solid transparent;
+        }
+        .arrow-right {
+            border-left: 10px solid #9CA3AF;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 250px;
+            max-height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+                max-height: 400px;
+            }
+        }
+        .interactive-diagram-node {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .interactive-diagram-node:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-5xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">A Cascata da Febre: Uma Jornada Fisiopatológica</h1>
+            <p class="text-lg text-gray-600 mt-2">Explore interativamente como o nosso corpo gera a febre, passo a passo.</p>
+        </header>
+
+        <main class="bg-white rounded-xl shadow-lg p-6 md:p-8">
+
+            <div id="timeline" class="flex justify-between items-center mb-8 flex-wrap">
+            </div>
+
+            <div id="content-container" class="relative">
+                <section id="step-0" class="content-section active">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">O que é a Febre?</h2>
+                    <p class="text-base md:text-lg mb-4">A febre não é uma doença, mas sim um sinal, uma resposta complexa e controlada do nosso corpo a um gatilho, geralmente uma infeção. É definida como uma elevação da temperatura corporal acima da variação diurna normal, resultante de uma mudança no "termostato" do corpo, localizado no hipotálamo.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-center">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <h3 class="font-bold text-xl text-blue-800">Temperatura Normal</h3>
+                            <p class="text-3xl font-bold text-blue-600">~37°C</p>
+                            <p class="text-sm text-gray-500">Ponto de ajuste hipotalâmico</p>
+                        </div>
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                            <h3 class="font-bold text-xl text-red-800">Temperatura Febril</h3>
+                            <p class="text-3xl font-bold text-red-600">>38°C</p>
+                            <p class="text-sm text-gray-500">Novo ponto de ajuste elevado</p>
+                        </div>
+                    </div>
+                     <p class="text-sm text-gray-500 mt-4 text-center">Esta aplicação irá guiá-lo através do processo que causa esta mudança. Use os botões de navegação abaixo para começar.</p>
+                </section>
+                
+                <section id="step-1" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">1. O Gatilho: Pirogénios Exógenos</h2>
+                    <p class="text-base md:text-lg mb-4">Tudo começa com a introdução de substâncias indutoras de febre, conhecidas como <strong>pirogénios exógenos</strong>. Estes são quase sempre produtos de microrganismos.</p>
+                    <div class="flex flex-col md:flex-row items-center justify-center gap-6 p-6 bg-gray-50 rounded-lg">
+                        <div class="text-center">
+                            <span class="text-6xl">🦠</span>
+                            <p class="font-semibold mt-2">Bactérias</p>
+                            <p class="text-sm text-gray-600">(ex: Lipopolissacarídeo - LPS)</p>
+                        </div>
+                         <div class="text-center">
+                            <span class="text-6xl">🍄</span>
+                            <p class="font-semibold mt-2">Fungos</p>
+                             <p class="text-sm text-gray-600">(ex: Mananos)</p>
+                        </div>
+                        <div class="text-center">
+                            <span class="text-6xl">🧬</span>
+                            <p class="font-semibold mt-2">Vírus</p>
+                             <p class="text-sm text-gray-600">(ex: RNA de fita dupla)</p>
+                        </div>
+                    </div>
+                     <p class="mt-4 text-base">Estas moléculas são reconhecidas pelo sistema imunitário como um sinal de invasão, iniciando a próxima fase da resposta.</p>
+                </section>
+
+                <section id="step-2" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">2. A Resposta Imune: Libertação de Citocinas</h2>
+                    <p class="text-base md:text-lg mb-4">Ao detetar os pirogénios exógenos, as células do nosso sistema imunitário (como macrófagos e monócitos) são ativadas. Em resposta, elas produzem e libertam os seus próprios mensageiros: os <strong>pirogénios endógenos</strong>.</p>
+                     <p class="text-base md:text-lg mb-4">Estes mensageiros são proteínas chamadas <strong>citocinas</strong>. As mais importantes na génese da febre são:</p>
+                    <div class="bg-gray-50 rounded-lg p-6 flex justify-around items-center gap-4">
+                         <div class="text-center p-3 bg-white rounded-lg shadow-sm">
+                            <span class="text-4xl">🔥</span>
+                            <p class="font-bold text-lg">IL-1β</p>
+                             <p class="text-xs text-gray-500">(Interleucina-1 beta)</p>
+                        </div>
+                        <div class="text-center p-3 bg-white rounded-lg shadow-sm">
+                             <span class="text-4xl">📢</span>
+                            <p class="font-bold text-lg">TNF-α</p>
+                             <p class="text-xs text-gray-500">(Fator de Necrose Tumoral alfa)</p>
+                        </div>
+                         <div class="text-center p-3 bg-white rounded-lg shadow-sm">
+                            <span class="text-4xl">⚡</span>
+                            <p class="font-bold text-lg">IL-6</p>
+                            <p class="text-xs text-gray-500">(Interleucina-6)</p>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-base">Estas citocinas entram na corrente sanguínea e viajam pelo corpo, levando a mensagem da infeção até ao cérebro.</p>
+                </section>
+                
+                <section id="step-3" class="content-section">
+                     <h2 class="text-2xl font-bold text-blue-600 mb-4">3. Ação Central: O Hipotálamo</h2>
+                    <p class="text-base md:text-lg mb-4">As citocinas chegam a uma área específica do cérebro, o <strong>hipotálamo</strong>, que funciona como o termostato central do corpo. Elas atuam nos vasos sanguíneos desta região (o OVLT - órgão vascular da lâmina terminal).</p>
+                    <p class="text-base md:text-lg mb-4">Esta interação desencadeia a produção local de uma outra molécula mensageira crucial: a <strong>Prostaglandina E2 (PGE2)</strong>.</p>
+                    <div class="w-full bg-gray-50 p-4 rounded-lg flex flex-col md:flex-row items-center justify-center text-center gap-2">
+                        <div class="p-3 bg-white rounded-lg shadow-sm">
+                            <p class="font-bold text-gray-700">Citocinas (IL-1, IL-6, TNF-α)</p>
+                        </div>
+                        <div class="text-2xl font-bold text-blue-500 mx-4">→</div>
+                         <div class="p-3 bg-white rounded-lg shadow-sm">
+                             <p class="font-bold text-gray-700">Enzima COX-2</p>
+                        </div>
+                        <div class="text-2xl font-bold text-blue-500 mx-4">→</div>
+                        <div class="p-3 bg-blue-100 border border-blue-400 rounded-lg shadow-sm">
+                            <p class="font-bold text-blue-800">Prostaglandina E2 (PGE2)</p>
+                        </div>
+                    </div>
+                     <p class="mt-4 text-sm text-gray-600">É por isso que medicamentos anti-inflamatórios que inibem a enzima COX-2 (como o ibuprofeno) são eficazes para baixar a febre.</p>
+                </section>
+
+                <section id="step-4" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">4. Reajuste do Ponto de Ajuste Térmico</h2>
+                    <p class="text-base md:text-lg mb-4">A PGE2 é o mensageiro final que atua diretamente nos neurónios termorreguladores do hipotálamo. Ela efetivamente "engana" o cérebro, fazendo-o pensar que a temperatura normal do corpo (~37°C) está demasiado baixa.</p>
+                    <p class="text-base md:text-lg mb-4">O hipotálamo, em resposta, <strong>eleva o ponto de ajuste térmico (set point)</strong> para um nível mais alto, por exemplo, 39°C. Agora, o corpo vai trabalhar ativamente para atingir essa nova meta de temperatura mais elevada.</p>
+                     <div class="bg-gray-50 rounded-lg p-6 text-center">
+                        <p class="text-lg font-semibold">O corpo sente-se "frio" a 37°C, porque o seu novo objetivo é 39°C.</p>
+                    </div>
+                </section>
+                
+                <section id="step-5" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">5. Mecanismos de Geração de Calor</h2>
+                    <p class="text-base md:text-lg mb-4">Para alcançar o novo ponto de ajuste elevado, o corpo ativa vários mecanismos para aumentar a produção de calor e diminuir a sua perda:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-orange-50 border border-orange-200 p-4 rounded-lg">
+                            <h3 class="font-bold text-orange-800 text-lg mb-2">Aumento da Produção de Calor</h3>
+                             <ul class="list-disc list-inside space-y-2">
+                                <li><strong>Arrepios e tremores:</strong> Contrações musculares rápidas que geram uma quantidade significativa de calor.</li>
+                                <li><strong>Aumento do metabolismo:</strong> O fígado aumenta a sua atividade metabólica, produzindo mais calor.</li>
+                            </ul>
+                        </div>
+                        <div class="bg-sky-50 border border-sky-200 p-4 rounded-lg">
+                             <h3 class="font-bold text-sky-800 text-lg mb-2">Redução da Perda de Calor</h3>
+                            <ul class="list-disc list-inside space-y-2">
+                                <li><strong>Vasoconstrição periférica:</strong> Os vasos sanguíneos na pele contraem-se, diminuindo o fluxo de sangue para a superfície e mantendo o calor no interior do corpo. É por isso que sentimos a pele fria e pálida no início da febre.</li>
+                                <li><strong>Comportamento:</strong> Procuramos cobertores e roupas quentes.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+                
+                <section id="step-6" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">6. A Resolução da Febre</h2>
+                    <p class="text-base md:text-lg mb-4">A febre começa a ceder quando o estímulo inicial (a infeção) é controlado, ou quando se administram medicamentos antipiréticos. Isto leva a uma redução na produção de PGE2 no hipotálamo.</p>
+                     <p class="text-base md:text-lg mb-4">Com menos PGE2, o ponto de ajuste hipotalâmico retorna ao seu nível normal (~37°C). De repente, o corpo sente-se "quente" a 39°C e precisa de arrefecer.</p>
+                     <p class="text-base md:text-lg mb-4">O corpo ativa então mecanismos de perda de calor:</p>
+                     <div class="bg-green-50 border border-green-200 p-4 rounded-lg">
+                        <ul class="list-disc list-inside space-y-2">
+                            <li><strong>Vasodilatação periférica:</strong> Os vasos sanguíneos na pele dilatam-se, aumentando o fluxo de sangue para a superfície para libertar calor (a pele fica vermelha e quente).</li>
+                            <li><strong>Sudorese:</strong> A evaporação do suor da pele arrefece eficazmente o corpo.</li>
+                        </ul>
+                    </div>
+                </section>
+                
+                <section id="step-7" class="content-section">
+                    <h2 class="text-2xl font-bold text-blue-600 mb-4">Resumo Interativo da Cascata Febril</h2>
+                    <p class="text-base md:text-lg mb-4">Abaixo está um diagrama de todo o processo. <strong>Clique em qualquer uma das caixas</strong> para rever os detalhes dessa etapa específica.</p>
+                    <div class="space-y-2 md:space-y-0 md:flex md:flex-col md:items-center">
+                        <div class="interactive-diagram-node bg-red-100 border border-red-300 p-3 rounded-lg text-center" data-step="1">
+                            <p class="font-semibold">1. Pirogénios Exógenos</p>
+                            <p class="text-sm">(Bactérias, Vírus)</p>
+                        </div>
+                        <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                        <div class="interactive-diagram-node bg-yellow-100 border border-yellow-300 p-3 rounded-lg text-center" data-step="2">
+                             <p class="font-semibold">2. Células Imunes Ativadas</p>
+                             <p class="text-sm">(Macrófagos)</p>
+                        </div>
+                        <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                        <div class="interactive-diagram-node bg-yellow-100 border border-yellow-300 p-3 rounded-lg text-center" data-step="2">
+                             <p class="font-semibold">Libertação de Citocinas</p>
+                             <p class="text-sm">(IL-1, IL-6, TNF-α)</p>
+                        </div>
+                         <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                        <div class="interactive-diagram-node bg-blue-100 border border-blue-300 p-3 rounded-lg text-center" data-step="3">
+                            <p class="font-semibold">3. Hipotálamo (Cérebro)</p>
+                            <p class="text-sm">Produção de PGE2</p>
+                        </div>
+                        <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                        <div class="interactive-diagram-node bg-blue-100 border border-blue-300 p-3 rounded-lg text-center" data-step="4">
+                            <p class="font-semibold">4. Aumento do Ponto de Ajuste Térmico</p>
+                        </div>
+                        <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                         <div class="interactive-diagram-node bg-orange-100 border border-orange-300 p-3 rounded-lg text-center" data-step="5">
+                            <p class="font-semibold">5. Geração e Conservação de Calor</p>
+                             <p class="text-sm">(Tremores, Vasoconstrição)</p>
+                        </div>
+                         <div class="text-gray-500 text-2xl text-center my-1">↓</div>
+                         <div class="interactive-diagram-node bg-green-100 border border-green-300 p-3 rounded-lg text-center" data-step="6">
+                            <p class="font-semibold">6. Resolução da Febre</p>
+                            <p class="text-sm">(Sudorese, Vasodilatação)</p>
+                        </div>
+                    </div>
+                </section>
+                
+            </div>
+            
+            <div class="mt-8">
+                 <h3 class="text-xl font-bold text-center mb-4 text-gray-700">Curva de Temperatura Durante a Febre</h3>
+                <div class="chart-container">
+                    <canvas id="feverChart"></canvas>
+                </div>
+            </div>
+
+            <div class="flex justify-between mt-10">
+                <button id="prev-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-6 rounded-lg transition-colors invisible">Anterior</button>
+                <button id="next-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors">Iniciar</button>
+            </div>
+        </main>
+
+        <footer class="text-center text-sm text-gray-500 mt-8">
+            <p>Este conteúdo destina-se a fins educativos e não substitui a consulta médica profissional.</p>
+            <p>&copy; 2025 Análise Interativa da Febre</p>
+        </footer>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const steps = [
+        { title: 'Início', short: '🏠' },
+        { title: 'Gatilho', short: '1' },
+        { title: 'Resposta Imune', short: '2' },
+        { title: 'Ação Central', short: '3' },
+        { title: 'Reajuste', short: '4' },
+        { title: 'Geração de Calor', short: '5' },
+        { title: 'Resolução', short: '6' },
+        { title: 'Resumo', short: '📄' }
+    ];
+
+    let currentStep = 0;
+    const totalSteps = steps.length;
+
+    const timeline = document.getElementById('timeline');
+    const contentContainer = document.getElementById('content-container');
+    const nextBtn = document.getElementById('next-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const interactiveNodes = document.querySelectorAll('.interactive-diagram-node');
+
+    steps.forEach((step, index) => {
+        const stepEl = document.createElement('div');
+        stepEl.className = 'step-indicator flex-1 text-center';
+        stepEl.innerHTML = `
+            <div id="step-indicator-${index}" class="mx-auto rounded-full w-10 h-10 flex items-center justify-center font-bold border-2 border-gray-300 bg-gray-100 text-gray-500">${step.short}</div>
+            <p class="text-xs mt-1 hidden md:block">${step.title}</p>
+        `;
+        timeline.appendChild(stepEl);
+    });
+
+    const chartData = {
+        labels: ['Início'],
+        datasets: [{
+            label: 'Temperatura Corporal (°C)',
+            data: [37],
+            borderColor: '#EF4444',
+            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+            fill: true,
+            tension: 0.4,
+            pointBackgroundColor: '#EF4444',
+            pointRadius: 5
+        }, {
+            label: 'Ponto de Ajuste (°C)',
+            data: [37],
+            borderColor: '#3B82F6',
+            borderDash: [5, 5],
+            backgroundColor: 'transparent',
+            fill: false,
+            pointBackgroundColor: '#3B82F6',
+            pointRadius: 5
+        }]
+    };
+    
+    const chartConfig = {
+        type: 'line',
+        data: chartData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    min: 36,
+                    max: 41,
+                    title: {
+                        display: true,
+                        text: 'Temperatura (°C)'
+                    }
+                },
+                x: {
+                   title: {
+                        display: true,
+                        text: 'Fases da Resposta Febril'
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) {
+                                label += ': ';
+                            }
+                            if (context.parsed.y !== null) {
+                                label += context.parsed.y.toFixed(1) + '°C';
+                            }
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    const ctx = document.getElementById('feverChart').getContext('2d');
+    const feverChart = new Chart(ctx, chartConfig);
+    
+    const chartTimeline = [
+        { time: 'Início', temp: 37, setPoint: 37 },
+        { time: 'Gatilho', temp: 37.1, setPoint: 37 },
+        { time: 'Resposta', temp: 37.2, setPoint: 39 },
+        { time: 'Ação Central', temp: 37.8, setPoint: 39 },
+        { time: 'Reajuste', temp: 38.5, setPoint: 39.5 },
+        { time: 'Pico', temp: 39.5, setPoint: 39.5 },
+        { time: 'Resolução', temp: 38.5, setPoint: 37 },
+        { time: 'Normal', temp: 37, setPoint: 37 }
+    ];
+
+    function updateChart(step) {
+        const labels = [];
+        const temps = [];
+        const setPoints = [];
+        
+        for(let i = 0; i <= step; i++) {
+            if(chartTimeline[i]) {
+                labels.push(chartTimeline[i].time);
+                temps.push(chartTimeline[i].temp);
+                setPoints.push(chartTimeline[i].setPoint);
+            }
+        }
+        
+        if (step === totalSteps - 1) { 
+             labels.push(chartTimeline[7].time);
+             temps.push(chartTimeline[7].temp);
+             setPoints.push(chartTimeline[7].setPoint);
+        }
+
+        feverChart.data.labels = labels;
+        feverChart.data.datasets[0].data = temps;
+        feverChart.data.datasets[1].data = setPoints;
+        feverChart.update();
+    }
+
+
+    function updateState(newStep) {
+        currentStep = newStep;
+
+        document.querySelectorAll('.content-section').forEach((section, index) => {
+            section.classList.toggle('active', index === currentStep);
+        });
+
+        document.querySelectorAll('.step-indicator div').forEach((indicator, index) => {
+            indicator.classList.remove('active', 'completed');
+            if (index === currentStep) {
+                indicator.classList.add('active');
+            } else if (index < currentStep) {
+                indicator.classList.add('completed');
+            }
+        });
+        
+        updateChart(currentStep);
+
+        prevBtn.classList.toggle('invisible', currentStep === 0);
+        nextBtn.textContent = currentStep === 0 ? 'Iniciar' : (currentStep === totalSteps - 1 ? 'Concluído' : 'Próximo');
+        nextBtn.disabled = currentStep === totalSteps - 1;
+        nextBtn.classList.toggle('bg-green-500', currentStep === totalSteps - 1);
+        nextBtn.classList.toggle('cursor-not-allowed', currentStep === totalSteps - 1);
+    }
+    
+    function navigateToStep(step) {
+        if (step >= 0 && step < totalSteps) {
+            updateState(step);
+            const targetSection = document.getElementById(`step-${step}`);
+            if (targetSection) {
+                 window.scrollTo({
+                    top: contentContainer.offsetTop - 30,
+                    behavior: 'smooth'
+                });
+            }
+        }
+    }
+
+    nextBtn.addEventListener('click', () => {
+        if (currentStep < totalSteps - 1) {
+            navigateToStep(currentStep + 1);
+        }
+    });
+
+    prevBtn.addEventListener('click', () => {
+        if (currentStep > 0) {
+            navigateToStep(currentStep - 1);
+        }
+    });
+    
+    interactiveNodes.forEach(node => {
+        node.addEventListener('click', () => {
+            const step = parseInt(node.getAttribute('data-step'), 10);
+            navigateToStep(step);
+        });
+    });
+
+    updateState(0);
+});
+</script>
+
+</body>
+</html>
